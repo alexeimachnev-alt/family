@@ -1,0 +1,9 @@
+export type User = { id: string; name: string; avatar?: string; role: 'husband' | 'wife' };
+export type TaskStatus = 'pending' | 'in_progress' | 'done';
+export type TaskPriority = 'low' | 'medium' | 'high';
+export type TaskCategory = 'home' | 'work' | 'health' | 'family' | 'shopping' | 'finance';
+export type Task = { id: string; title: string; time?: string; assignee: 'husband' | 'wife' | 'both'; category: TaskCategory; priority: TaskPriority; status: TaskStatus; date: string; note?: string };
+export type ShoppingItem = { id: string; name: string; quantity?: string; addedBy: 'husband' | 'wife'; bought: boolean; createdAt: string };
+export type OrderStatus = 'shipping' | 'arrived' | 'ready' | 'picked';
+export type Order = { id: string; marketplace: 'wildberries' | 'ozon' | 'yandex' | 'cdek'; title: string; status: OrderStatus; arrivalDate: string; address: string; code?: string; qrData: string; comment?: string };
+export type ChatMessage = { id: string; senderId: string; text: string; timestamp: string; reactions?: string[] };
