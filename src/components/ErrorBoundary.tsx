@@ -25,7 +25,7 @@ export class ErrorBoundary extends Component<Props, State> {
 
   private handleReset = () => {
     try {
-      window.localStorage.removeItem('love-home-storage-v2');
+      window.localStorage.removeItem('love-home-storage-v3');
     } catch {
       // Ignore
     }

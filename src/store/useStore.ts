@@ -12,7 +12,8 @@ import type {
   ThemePreference,
   ToastMessage,
 } from '@/types';
-import { addDaysISO, getTodayISO, safeId } from '@/utils/date';
+import { FAMILY_CONFIG, normalizeTelegramId } from '@/config/family';
+import { safeId } from '@/utils/date';
 
 const safeStorage: StateStorage = {
   getItem: (name: string) => {
@@ -38,140 +39,14 @@ const safeStorage: StateStorage = {
   },
 };
 
-function createDemoData() {
-  const today = getTodayISO();
-  const now = new Date();
-  const t1 = new Date(now.getTime() - 1000 * 60 * 48).toISOString();
-  const t2 = new Date(now.getTime() - 1000 * 60 * 45).toISOString();
-
-  const tasks: Task[] = [
-    {
-      id: 'task-1',
-      title: 'Записаться к стоматологу',
-      time: '10:00',
-      assignee: 'wife',
-      category: 'health',
-      priority: 'high',
-      status: 'pending',
-      date: today,
-    },
-    {
-      id: 'task-2',
-      title: 'Полить цветы в гостиной',
-      time: '18:30',
-      assignee: 'husband',
-      category: 'home',
-      priority: 'low',
-      status: 'pending',
-      date: today,
-    },
-    {
-      id: 'task-3',
-      title: 'Оплатить интернет',
-      time: '14:00',
-      assignee: 'husband',
-      category: 'finance',
-      priority: 'medium',
-      status: 'pending',
-      date: today,
-    },
-    {
-      id: 'task-4',
-      title: 'Позвонить маме',
-      time: '20:00',
-      assignee: 'both',
-      category: 'family',
-      priority: 'medium',
-      status: 'pending',
-      date: today,
-    },
-    {
-      id: 'task-5',
-      title: 'Подготовить презентацию',
-      time: '11:00',
-      assignee: 'wife',
-      category: 'work',
-      priority: 'high',
-      status: 'done',
-      date: today,
-    },
-  ];
-
-  const shopping: ShoppingItem[] = [
-    {
-      id: 'shop-1',
-      name: 'Молоко 3.2%',
-      quantity: '2 шт',
-      addedBy: 'wife',
-      bought: false,
-      createdAt: t1,
-    },
-    {
-      id: 'shop-2',
-      name: 'Хлеб бородинский',
-      quantity: '1 шт',
-      addedBy: 'husband',
-      bought: false,
-      createdAt: t2,
-    },
-    {
-      id: 'shop-3',
-      name: 'Авокадо',
-      quantity: '3 шт',
-      addedBy: 'wife',
-      bought: true,
-      createdAt: t1,
-    },
-  ];
-
-  const orders: Order[] = [
-    {
-      id: 'ord-1',
-      marketplace: 'wildberries',
-      title: 'Платье летнее',
-      status: 'ready',
-      arrivalDate: addDaysISO(0),
-      address: 'ул. Тверская, 15, ПВЗ #245',
-      code: '284756193',
-      qrData: 'WB-284756193',
-      comment: 'Позвонить перед получением',
-    },
-    {
-      id: 'ord-2',
-      marketplace: 'ozon',
-      title: 'Кофемашина DeLonghi',
-      status: 'shipping',
-      arrivalDate: addDaysISO(4),
-      address: 'ул. Арбат, 42, Постамат #12',
-      qrData: 'OZ-92837465',
-    },
-  ];
-
-  const messages: ChatMessage[] = [
-    {
-      id: 'msg-1',
-      senderId: 'wife',
-      text: 'Любимый, не забудь забрать посылку с Wildberries ❤️',
-      timestamp: t1,
-    },
-    {
-      id: 'msg-2',
-      senderId: 'husband',
-      text: 'Конечно, заеду после работы!',
-      timestamp: t2,
-    },
-  ];
-
-  return { tasks, shopping, orders, messages };
-}
-
-const initialDemo = createDemoData();
-
 interface StoreState {
   currentUser: MemberRole;
   husbandName: string;
   wifeName: string;
   coupleSubtitle: string;
+  husbandTelegramId: string;
+  wifeTelegramId: string;
+  restrictByTelegramId: boolean;
   themePreference: ThemePreference;
   accent: AccentTheme;
   hapticsEnabled: boolean;
@@ -188,6 +63,9 @@ interface StoreState {
 
   setCurrentUser: (role: MemberRole) => void;
   updateProfile: (patch: { husbandName?: string; wifeName?: string; coupleSubtitle?: string }) => void;
+  setTelegramIds: (patch: { husbandTelegramId?: string; wifeTelegramId?: string }) => void;
+  setRestrictByTelegramId: (enabled: boolean) => void;
+  syncUserFromTelegramId: (tgId: number | string | undefined) => MemberRole | null;
   setThemePreference: (pref: ThemePreference) => void;
   setAccent: (accent: AccentTheme) => void;
   setHapticsEnabled: (enabled: boolean) => void;
@@ -219,25 +97,28 @@ interface StoreState {
 
   exportBackup: () => BackupPayload;
   importBackup: (raw: unknown) => { ok: boolean; error?: string };
-  resetDemoData: () => void;
+  clearAllData: () => void;
 }
 
 export const useStore = create<StoreState>()(
   persist(
     (set, get) => ({
       currentUser: 'husband',
-      husbandName: 'Александр',
-      wifeName: 'Анастасия',
-      coupleSubtitle: 'Ваша семейная пара ❤️',
+      husbandName: FAMILY_CONFIG.husbandName,
+      wifeName: FAMILY_CONFIG.wifeName,
+      coupleSubtitle: FAMILY_CONFIG.coupleSubtitle,
+      husbandTelegramId: normalizeTelegramId(FAMILY_CONFIG.husbandTelegramId),
+      wifeTelegramId: normalizeTelegramId(FAMILY_CONFIG.wifeTelegramId),
+      restrictByTelegramId: false,
       themePreference: 'system',
       accent: 'rose',
       hapticsEnabled: true,
       remindersEnabled: true,
 
-      tasks: initialDemo.tasks,
-      shopping: initialDemo.shopping,
-      orders: initialDemo.orders,
-      messages: initialDemo.messages,
+      tasks: [],
+      shopping: [],
+      orders: [],
+      messages: [],
 
       toast: null,
       showToast: (text, actionLabel, onAction) => {
@@ -255,9 +136,37 @@ export const useStore = create<StoreState>()(
           wifeName: patch.wifeName !== undefined ? patch.wifeName.trim() || state.wifeName : state.wifeName,
           coupleSubtitle:
             patch.coupleSubtitle !== undefined
-              ? patch.coupleSubtitle.trim() || 'Ваша семейная пара ❤️'
+              ? patch.coupleSubtitle.trim() || FAMILY_CONFIG.coupleSubtitle
               : state.coupleSubtitle,
         })),
+      setTelegramIds: (patch) =>
+        set((state) => ({
+          husbandTelegramId:
+            patch.husbandTelegramId !== undefined
+              ? normalizeTelegramId(patch.husbandTelegramId)
+              : state.husbandTelegramId,
+          wifeTelegramId:
+            patch.wifeTelegramId !== undefined
+              ? normalizeTelegramId(patch.wifeTelegramId)
+              : state.wifeTelegramId,
+        })),
+      setRestrictByTelegramId: (restrictByTelegramId) => set({ restrictByTelegramId }),
+      syncUserFromTelegramId: (tgId) => {
+        const clean = normalizeTelegramId(tgId);
+        if (!clean) return null;
+        const state = get();
+        const hId = state.husbandTelegramId || normalizeTelegramId(FAMILY_CONFIG.husbandTelegramId);
+        const wId = state.wifeTelegramId || normalizeTelegramId(FAMILY_CONFIG.wifeTelegramId);
+        if (hId && clean === hId) {
+          if (state.currentUser !== 'husband') set({ currentUser: 'husband' });
+          return 'husband';
+        }
+        if (wId && clean === wId) {
+          if (state.currentUser !== 'wife') set({ currentUser: 'wife' });
+          return 'wife';
+        }
+        return null;
+      },
       setThemePreference: (themePreference) => set({ themePreference }),
       setAccent: (accent) => set({ accent }),
       setHapticsEnabled: (hapticsEnabled) => set({ hapticsEnabled }),
@@ -329,7 +238,10 @@ export const useStore = create<StoreState>()(
 
       addOrder: (order) => {
         const id = safeId('ord');
-        const qr = order.qrData.trim() || order.code?.trim() || `${order.marketplace.toUpperCase()}-${Date.now().toString().slice(-6)}`;
+        const qr =
+          order.qrData.trim() ||
+          order.code?.trim() ||
+          `${order.marketplace.toUpperCase()}-${Date.now().toString().slice(-6)}`;
         set((state) => ({
           orders: [{ ...order, id, qrData: qr }, ...state.orders],
         }));
@@ -395,12 +307,15 @@ export const useStore = create<StoreState>()(
       exportBackup: () => {
         const s = get();
         return {
-          version: 2,
+          version: 3,
           exportedAt: new Date().toISOString(),
           currentUser: s.currentUser,
           husbandName: s.husbandName,
           wifeName: s.wifeName,
           coupleSubtitle: s.coupleSubtitle,
+          husbandTelegramId: s.husbandTelegramId,
+          wifeTelegramId: s.wifeTelegramId,
+          restrictByTelegramId: s.restrictByTelegramId,
           themePreference: s.themePreference,
           accent: s.accent,
           tasks: s.tasks,
@@ -424,15 +339,38 @@ export const useStore = create<StoreState>()(
           return { ok: false, error: 'В файле нет данных LOVE HOME' };
         }
         set((state) => ({
-          currentUser: data.currentUser === 'wife' || data.currentUser === 'husband' ? data.currentUser : state.currentUser,
-          husbandName: typeof data.husbandName === 'string' && data.husbandName.trim() ? data.husbandName.trim() : state.husbandName,
-          wifeName: typeof data.wifeName === 'string' && data.wifeName.trim() ? data.wifeName.trim() : state.wifeName,
+          currentUser:
+            data.currentUser === 'wife' || data.currentUser === 'husband'
+              ? data.currentUser
+              : state.currentUser,
+          husbandName:
+            typeof data.husbandName === 'string' && data.husbandName.trim()
+              ? data.husbandName.trim()
+              : state.husbandName,
+          wifeName:
+            typeof data.wifeName === 'string' && data.wifeName.trim()
+              ? data.wifeName.trim()
+              : state.wifeName,
           coupleSubtitle:
             typeof data.coupleSubtitle === 'string' && data.coupleSubtitle.trim()
               ? data.coupleSubtitle.trim()
               : state.coupleSubtitle,
+          husbandTelegramId:
+            typeof data.husbandTelegramId === 'string'
+              ? normalizeTelegramId(data.husbandTelegramId)
+              : state.husbandTelegramId,
+          wifeTelegramId:
+            typeof data.wifeTelegramId === 'string'
+              ? normalizeTelegramId(data.wifeTelegramId)
+              : state.wifeTelegramId,
+          restrictByTelegramId:
+            typeof data.restrictByTelegramId === 'boolean'
+              ? data.restrictByTelegramId
+              : state.restrictByTelegramId,
           themePreference:
-            data.themePreference === 'light' || data.themePreference === 'dark' || data.themePreference === 'system'
+            data.themePreference === 'light' ||
+            data.themePreference === 'dark' ||
+            data.themePreference === 'system'
               ? data.themePreference
               : state.themePreference,
           accent:
@@ -447,25 +385,27 @@ export const useStore = create<StoreState>()(
         return { ok: true };
       },
 
-      resetDemoData: () => {
-        const fresh = createDemoData();
+      clearAllData: () => {
         set({
-          tasks: fresh.tasks,
-          shopping: fresh.shopping,
-          orders: fresh.orders,
-          messages: fresh.messages,
+          tasks: [],
+          shopping: [],
+          orders: [],
+          messages: [],
         });
       },
     }),
     {
-      name: 'love-home-storage-v2',
-      version: 2,
+      name: 'love-home-storage-v3',
+      version: 3,
       storage: createJSONStorage(() => safeStorage),
       partialize: (state) => ({
         currentUser: state.currentUser,
         husbandName: state.husbandName,
         wifeName: state.wifeName,
         coupleSubtitle: state.coupleSubtitle,
+        husbandTelegramId: state.husbandTelegramId,
+        wifeTelegramId: state.wifeTelegramId,
+        restrictByTelegramId: state.restrictByTelegramId,
         themePreference: state.themePreference,
         accent: state.accent,
         hapticsEnabled: state.hapticsEnabled,

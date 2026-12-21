@@ -4,22 +4,26 @@ import { useNavigate } from 'react-router-dom';
 import { useStore } from '@/store/useStore';
 import { useTelegram } from '@/hooks/useTelegram';
 import { Card } from '@/design-system/components/Card';
+import { Badge } from '@/design-system/components/Badge';
 import { BottomSheet } from '@/design-system/components/BottomSheet';
 import { Button } from '@/design-system/components/Button';
 import { Input, TextArea } from '@/design-system/components/Input';
 import { ACCENT_PRESETS } from '@/design-system/tokens';
+import { FAMILY_CONFIG, normalizeTelegramId } from '@/config/family';
 import { safeInitial } from '@/utils/date';
 import {
   IconBell,
   IconChevronRight,
+  IconCopy,
   IconDownload,
   IconHeart,
   IconMoon,
-  IconRefresh,
   IconSliders,
   IconSparkles,
   IconSun,
+  IconTrash,
   IconUpload,
+  IconUsers,
 } from '@/components/icons';
 import type { ThemePreference } from '@/types';
 
@@ -33,6 +37,11 @@ export function Profile() {
   const wifeName = useStore((s) => s.wifeName);
   const coupleSubtitle = useStore((s) => s.coupleSubtitle);
   const updateProfile = useStore((s) => s.updateProfile);
+  const husbandTelegramId = useStore((s) => s.husbandTelegramId);
+  const wifeTelegramId = useStore((s) => s.wifeTelegramId);
+  const setTelegramIds = useStore((s) => s.setTelegramIds);
+  const restrictByTelegramId = useStore((s) => s.restrictByTelegramId);
+  const setRestrictByTelegramId = useStore((s) => s.setRestrictByTelegramId);
   const themePreference = useStore((s) => s.themePreference);
   const setThemePreference = useStore((s) => s.setThemePreference);
   const accent = useStore((s) => s.accent);
@@ -45,17 +54,20 @@ export function Profile() {
   const shopping = useStore((s) => s.shopping);
   const exportBackup = useStore((s) => s.exportBackup);
   const importBackup = useStore((s) => s.importBackup);
-  const resetDemoData = useStore((s) => s.resetDemoData);
+  const clearAllData = useStore((s) => s.clearAllData);
   const showToast = useStore((s) => s.showToast);
 
   const [personalizeOpen, setPersonalizeOpen] = useState(false);
+  const [tgSheetOpen, setTgSheetOpen] = useState(false);
   const [notifyOpen, setNotifyOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
-  const [resetOpen, setResetOpen] = useState(false);
+  const [clearOpen, setClearOpen] = useState(false);
 
   const [draftHusband, setDraftHusband] = useState(husbandName);
   const [draftWife, setDraftWife] = useState(wifeName);
   const [draftSubtitle, setDraftSubtitle] = useState(coupleSubtitle);
+  const [draftHusbandTgId, setDraftHusbandTgId] = useState(husbandTelegramId);
+  const [draftWifeTgId, setDraftWifeTgId] = useState(wifeTelegramId);
   const [importText, setImportText] = useState('');
   const [importError, setImportError] = useState('');
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -63,11 +75,27 @@ export function Profile() {
   const doneTasks = tasks.filter((t) => t.status === 'done').length;
   const boughtItems = shopping.filter((s) => s.bought).length;
 
+  const detectedTgId = normalizeTelegramId(tgUser?.id);
+  const effectiveHusbandId = husbandTelegramId || normalizeTelegramId(FAMILY_CONFIG.husbandTelegramId);
+  const effectiveWifeId = wifeTelegramId || normalizeTelegramId(FAMILY_CONFIG.wifeTelegramId);
+  const matchedRole =
+    detectedTgId && detectedTgId === effectiveHusbandId
+      ? 'husband'
+      : detectedTgId && detectedTgId === effectiveWifeId
+        ? 'wife'
+        : null;
+
   const openPersonalize = () => {
     setDraftHusband(husbandName);
     setDraftWife(wifeName);
     setDraftSubtitle(coupleSubtitle);
     setPersonalizeOpen(true);
+  };
+
+  const openTgSheet = () => {
+    setDraftHusbandTgId(effectiveHusbandId);
+    setDraftWifeTgId(effectiveWifeId);
+    setTgSheetOpen(true);
   };
 
   const savePersonalize = () => {
@@ -79,6 +107,43 @@ export function Profile() {
     haptic('success');
     showToast('Профиль сохранён');
     setPersonalizeOpen(false);
+  };
+
+  const saveTelegramIds = () => {
+    const cleanH = normalizeTelegramId(draftHusbandTgId);
+    const cleanW = normalizeTelegramId(draftWifeTgId);
+    setTelegramIds({ husbandTelegramId: cleanH, wifeTelegramId: cleanW });
+    if (!cleanH && !cleanW && restrictByTelegramId) {
+      setRestrictByTelegramId(false);
+    }
+    haptic('success');
+    showToast('Telegram ID сохранены');
+    setTgSheetOpen(false);
+  };
+
+  const bindCurrentIdTo = (role: 'husband' | 'wife') => {
+    if (!detectedTgId) return;
+    if (role === 'husband') {
+      setTelegramIds({ husbandTelegramId: detectedTgId });
+      setCurrentUser('husband');
+      showToast(`ID ${detectedTgId} привязан к ${husbandName}`);
+    } else {
+      setTelegramIds({ wifeTelegramId: detectedTgId });
+      setCurrentUser('wife');
+      showToast(`ID ${detectedTgId} привязан к ${wifeName}`);
+    }
+    haptic('success');
+  };
+
+  const copyMyTgId = async () => {
+    if (!detectedTgId) return;
+    try {
+      await navigator.clipboard.writeText(detectedTgId);
+      haptic('success');
+      showToast(`Скопировано: ${detectedTgId}`);
+    } catch {
+      showToast(`Ваш ID: ${detectedTgId}`);
+    }
   };
 
   const handleExport = async () => {
@@ -209,9 +274,16 @@ export function Profile() {
       </div>
 
       <Card padding="md" className="mb-4">
-        <p className="text-[12px] font-semibold uppercase tracking-wider text-ink-muted mb-2.5 px-1">
-          Кто сейчас в приложении
-        </p>
+        <div className="flex items-center justify-between gap-2 mb-2.5 px-1">
+          <p className="text-[12px] font-semibold uppercase tracking-wider text-ink-muted">
+            Кто сейчас в приложении
+          </p>
+          {matchedRole && (
+            <Badge color="green" dot>
+              По Telegram ID
+            </Badge>
+          )}
+        </div>
         <div className="grid grid-cols-2 gap-2">
           {[
             { role: 'husband' as const, name: husbandName },
@@ -237,19 +309,87 @@ export function Profile() {
             </button>
           ))}
         </div>
-        {tgUser?.first_name && (
+      </Card>
+
+      <Card padding="md" className="mb-4">
+        <div className="flex items-center justify-between gap-2 mb-3 px-1">
+          <div className="flex items-center gap-1.5">
+            <IconUsers className="w-4 h-4 text-accent" />
+            <p className="text-[12px] font-semibold uppercase tracking-wider text-ink-muted">
+              Привязка Telegram ID
+            </p>
+          </div>
           <button
             type="button"
             onClick={() => {
-              if (currentUser === 'husband') updateProfile({ husbandName: tgUser.first_name });
-              else updateProfile({ wifeName: tgUser.first_name });
-              haptic('success');
-              showToast(`Имя обновлено: ${tgUser.first_name}`);
+              haptic('light');
+              openTgSheet();
             }}
-            className="mt-2.5 w-full h-9 rounded-xl bg-surface-muted text-[12px] font-medium text-ink-secondary"
+            className="text-[12px] font-medium text-accent-text"
           >
-            Подставить имя из Telegram ({tgUser.first_name})
+            Настроить
           </button>
+        </div>
+
+        <div className="p-3 rounded-2xl bg-surface-muted/70 mb-3">
+          {detectedTgId ? (
+            <div className="flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <p className="text-[11px] text-ink-muted">Ваш Telegram ID</p>
+                <p className="text-[15px] font-mono font-semibold text-ink-primary truncate">
+                  {detectedTgId}
+                  {tgUser?.username ? ` · @${tgUser.username}` : ''}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={copyMyTgId}
+                aria-label="Скопировать Telegram ID"
+                className="h-8 px-2.5 rounded-xl bg-surface border border-line text-[12px] font-medium text-ink-secondary flex items-center gap-1 flex-shrink-0"
+              >
+                <IconCopy className="w-3.5 h-3.5" />
+                <span>Копировать</span>
+              </button>
+            </div>
+          ) : (
+            <p className="text-[12px] text-ink-muted leading-snug">
+              Откройте приложение внутри Telegram, чтобы увидеть ваш ID и привязать его в одно нажатие.
+            </p>
+          )}
+        </div>
+
+        <div className="space-y-2 text-[13px]">
+          <div className="flex items-center justify-between px-1">
+            <span className="text-ink-secondary">{husbandName}</span>
+            <span className="font-mono text-[12px] text-ink-muted">
+              {effectiveHusbandId || 'не привязан'}
+            </span>
+          </div>
+          <div className="flex items-center justify-between px-1">
+            <span className="text-ink-secondary">{wifeName}</span>
+            <span className="font-mono text-[12px] text-ink-muted">
+              {effectiveWifeId || 'не привязан'}
+            </span>
+          </div>
+        </div>
+
+        {detectedTgId && !matchedRole && (
+          <div className="grid grid-cols-2 gap-2 mt-3 pt-3 border-t border-line">
+            <button
+              type="button"
+              onClick={() => bindCurrentIdTo('husband')}
+              className="h-9 px-2.5 rounded-xl bg-accent-soft text-accent-text text-[12px] font-semibold truncate"
+            >
+              Я {husbandName}
+            </button>
+            <button
+              type="button"
+              onClick={() => bindCurrentIdTo('wife')}
+              className="h-9 px-2.5 rounded-xl bg-accent-soft text-accent-text text-[12px] font-semibold truncate"
+            >
+              Я {wifeName}
+            </button>
+          </div>
         )}
       </Card>
 
@@ -357,15 +497,15 @@ export function Profile() {
 
         <button
           type="button"
-          onClick={() => setResetOpen(true)}
+          onClick={() => setClearOpen(true)}
           className="flex items-center gap-3 w-full px-4 py-3.5 text-left hover:bg-canvas-soft transition-colors border-t border-line"
         >
           <div className="w-9 h-9 rounded-xl bg-[#F8E2E2] dark:bg-[#E06C6C]/20 flex items-center justify-center">
-            <IconRefresh className="w-4 h-4 text-[#B84C4C] dark:text-[#F0AAAA]" />
+            <IconTrash className="w-4 h-4 text-[#B84C4C] dark:text-[#F0AAAA]" />
           </div>
           <div className="flex-1 min-w-0">
             <p className="text-[15px] font-medium text-[#B84C4C] dark:text-[#F0AAAA]">
-              Сбросить к демо-данным
+              Очистить все данные
             </p>
           </div>
         </button>
@@ -379,8 +519,63 @@ export function Profile() {
       >
         <p className="text-[14px] font-semibold text-gradient mb-1">LOVE HOME</p>
         <p className="text-[12px] text-ink-muted">Данные сохраняются в памяти этого устройства</p>
-        <p className="text-[11px] text-ink-muted/80 mt-1">Версия 2.0 · Soft Luxury</p>
+        <p className="text-[11px] text-ink-muted/80 mt-1">
+          Версия 2.1 · {husbandName} & {wifeName}
+        </p>
       </motion.div>
+
+      <BottomSheet
+        open={tgSheetOpen}
+        onClose={() => setTgSheetOpen(false)}
+        title="Привязка Telegram ID"
+      >
+        <div className="space-y-4 pb-2">
+          <Input
+            label={`Telegram ID — ${husbandName}`}
+            inputMode="numeric"
+            placeholder="Например, 123456789"
+            value={draftHusbandTgId}
+            onChange={(e) => setDraftHusbandTgId(e.target.value.replace(/[^0-9]/g, ''))}
+          />
+          <Input
+            label={`Telegram ID — ${wifeName}`}
+            inputMode="numeric"
+            placeholder="Например, 987654321"
+            value={draftWifeTgId}
+            onChange={(e) => setDraftWifeTgId(e.target.value.replace(/[^0-9]/g, ''))}
+          />
+          <button
+            type="button"
+            disabled={!draftHusbandTgId && !draftWifeTgId}
+            onClick={() => {
+              setRestrictByTelegramId(!restrictByTelegramId);
+              haptic('selection');
+            }}
+            className="w-full flex items-center justify-between gap-3 p-4 rounded-2xl bg-surface border border-line text-left disabled:opacity-50"
+          >
+            <div>
+              <p className="text-[14px] font-semibold text-ink-primary">Вход только по привязанным ID</p>
+              <p className="text-[12px] text-ink-muted">
+                Блокировать доступ в Telegram для чужих аккаунтов
+              </p>
+            </div>
+            <span
+              className={`w-11 h-6 rounded-full p-0.5 flex items-center flex-shrink-0 transition-colors ${
+                restrictByTelegramId ? 'bg-accent justify-end' : 'bg-surface-muted justify-start'
+              }`}
+            >
+              <motion.span layout className="w-5 h-5 rounded-full bg-white shadow-card block" />
+            </span>
+          </button>
+          <p className="text-[12px] text-ink-muted leading-snug px-1">
+            Чтобы ID автоматически подтягивались на всех устройствах, их также можно вписать в файл{' '}
+            <code className="font-mono text-ink-secondary">src/config/family.ts</code>.
+          </p>
+          <Button onClick={saveTelegramIds} variant="rose" fullWidth size="lg">
+            Сохранить ID
+          </Button>
+        </div>
+      </BottomSheet>
 
       <BottomSheet
         open={personalizeOpen}
@@ -392,19 +587,19 @@ export function Profile() {
             label="Имя партнёра 1"
             value={draftHusband}
             onChange={(e) => setDraftHusband(e.target.value)}
-            placeholder="Александр"
+            placeholder="Алексей"
           />
           <Input
             label="Имя партнёра 2"
             value={draftWife}
             onChange={(e) => setDraftWife(e.target.value)}
-            placeholder="Анастасия"
+            placeholder="Екатерина"
           />
           <Input
             label="Подпись пары"
             value={draftSubtitle}
             onChange={(e) => setDraftSubtitle(e.target.value)}
-            placeholder="Ваша семейная пара ❤️"
+            placeholder="Алексей и Екатерина ❤️"
           />
           <div>
             <label className="block text-[13px] font-medium text-ink-secondary mb-2 ml-1">
@@ -523,7 +718,7 @@ export function Profile() {
           </Button>
           <TextArea
             label="Или вставьте JSON-текст"
-            placeholder='{"version": 2, ...}'
+            placeholder='{"version": 3, ...}'
             value={importText}
             onChange={(e) => {
               setImportText(e.target.value);
@@ -545,13 +740,13 @@ export function Profile() {
       </BottomSheet>
 
       <BottomSheet
-        open={resetOpen}
-        onClose={() => setResetOpen(false)}
-        title="Сбросить данные?"
+        open={clearOpen}
+        onClose={() => setClearOpen(false)}
+        title="Очистить все данные?"
       >
         <div className="space-y-4 pb-2">
           <p className="text-[14px] text-ink-secondary leading-relaxed">
-            Все текущие дела, покупки, заказы и сообщения на этом устройстве будут заменены на демонстрационный набор. Имена и выбранная тема сохранятся.
+            Все дела, покупки, заказы и сообщения на этом устройстве будут удалены. Имена, Telegram ID и выбранная тема сохранятся.
           </p>
           <div className="space-y-2">
             <Button
@@ -559,15 +754,15 @@ export function Profile() {
               fullWidth
               size="lg"
               onClick={() => {
-                resetDemoData();
+                clearAllData();
                 haptic('warning');
-                showToast('Демо-данные восстановлены');
-                setResetOpen(false);
+                showToast('Все данные очищены');
+                setClearOpen(false);
               }}
             >
-              Да, сбросить
+              Да, очистить
             </Button>
-            <Button variant="secondary" fullWidth size="md" onClick={() => setResetOpen(false)}>
+            <Button variant="secondary" fullWidth size="md" onClick={() => setClearOpen(false)}>
               Отмена
             </Button>
           </div>

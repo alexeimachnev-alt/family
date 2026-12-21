@@ -65,6 +65,9 @@ export interface BackupPayload {
   husbandName: string;
   wifeName: string;
   coupleSubtitle: string;
+  husbandTelegramId?: string;
+  wifeTelegramId?: string;
+  restrictByTelegramId?: boolean;
   themePreference: ThemePreference;
   accent: AccentTheme;
   tasks: Task[];

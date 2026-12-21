@@ -18,9 +18,11 @@ import {
   IconBell,
   IconCalendar,
   IconChat,
+  IconCheck,
   IconChevronRight,
   IconHeart,
   IconPackage,
+  IconPlus,
   IconShopping,
   IconSparkles,
 } from '@/components/icons';
@@ -31,6 +33,7 @@ export function Home() {
   const shopping = useStore((s) => s.shopping);
   const orders = useStore((s) => s.orders);
   const messages = useStore((s) => s.messages);
+  const currentUser = useStore((s) => s.currentUser);
   const husbandName = useStore((s) => s.husbandName);
   const wifeName = useStore((s) => s.wifeName);
   const remindersEnabled = useStore((s) => s.remindersEnabled);
@@ -38,9 +41,11 @@ export function Home() {
   const { haptic } = useTelegram();
 
   const [alertsOpen, setAlertsOpen] = useState(false);
+  const [taskSheetOpen, setTaskSheetOpen] = useState(false);
   const [editingTask, setEditingTask] = useState<Task | null>(null);
 
   const dateStr = format(new Date(), 'EEEE, d MMMM', { locale: ru });
+  const activeName = currentUser === 'husband' ? husbandName : wifeName;
 
   const pendingTasks = tasks
     .filter((t) => t.status !== 'done')
@@ -59,7 +64,12 @@ export function Home() {
   const readyOrders = activeOrders.filter((o) => o.status === 'ready');
   const lastMessage = messages[messages.length - 1];
 
-  const allDone = pendingTasks.length === 0;
+  const allDone = tasks.length > 0 && pendingTasks.length === 0;
+  const isFreshEmpty =
+    tasks.length === 0 &&
+    activeShopping.length === 0 &&
+    activeOrders.length === 0 &&
+    !lastMessage;
   const alertsCount = readyOrders.length + highTasks.length;
 
   return (
@@ -74,7 +84,7 @@ export function Home() {
       >
         <div>
           <p className="text-[13px] text-ink-muted font-medium mb-1">
-            {getGreeting()} <span className="text-accent">❤️</span>
+            {getGreeting()}, {activeName} <span className="text-accent">❤️</span>
           </p>
           <h1 className="text-[28px] font-bold font-display leading-tight tracking-tight text-ink-primary">
             Ваш маленький
@@ -137,6 +147,82 @@ export function Home() {
         </Card>
       </motion.div>
 
+      {isFreshEmpty && (
+        <motion.div
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.08 }}
+          className="mb-5"
+        >
+          <Card padding="lg">
+            <p className="text-[15px] font-semibold text-ink-primary mb-1">
+              Всё готово к работе 🤍
+            </p>
+            <p className="text-[13px] text-ink-muted mb-4">
+              Добавьте первое дело, покупку, заказ с QR-кодом или привяжите Telegram ID в профиле.
+            </p>
+            <div className="grid grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                onClick={() => {
+                  haptic('light');
+                  setEditingTask(null);
+                  setTaskSheetOpen(true);
+                }}
+                className="flex items-center gap-2.5 p-3 rounded-2xl bg-surface-muted text-left active:scale-[0.98] transition-transform"
+              >
+                <span className="w-8 h-8 rounded-xl bg-accent-soft text-accent-text flex items-center justify-center flex-shrink-0">
+                  <IconCheck className="w-4 h-4" />
+                </span>
+                <span className="text-[13px] font-semibold text-ink-primary">Новое дело</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  haptic('light');
+                  navigate('/shopping');
+                }}
+                className="flex items-center gap-2.5 p-3 rounded-2xl bg-surface-muted text-left active:scale-[0.98] transition-transform"
+              >
+                <span className="w-8 h-8 rounded-xl bg-accent-soft text-accent-text flex items-center justify-center flex-shrink-0">
+                  <IconShopping className="w-4 h-4" />
+                </span>
+                <span className="text-[13px] font-semibold text-ink-primary">Покупки</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  haptic('light');
+                  navigate('/orders');
+                }}
+                className="flex items-center gap-2.5 p-3 rounded-2xl bg-surface-muted text-left active:scale-[0.98] transition-transform"
+              >
+                <span className="w-8 h-8 rounded-xl bg-accent-soft text-accent-text flex items-center justify-center flex-shrink-0">
+                  <IconPackage className="w-4 h-4" />
+                </span>
+                <span className="text-[13px] font-semibold text-ink-primary">Заказ с QR</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  haptic('light');
+                  navigate('/profile');
+                }}
+                className="flex items-center gap-2.5 p-3 rounded-2xl bg-surface-muted text-left active:scale-[0.98] transition-transform"
+              >
+                <span className="w-8 h-8 rounded-xl bg-accent-soft text-accent-text flex items-center justify-center flex-shrink-0">
+                  <IconPlus className="w-4 h-4" />
+                </span>
+                <span className="text-[13px] font-semibold text-ink-primary">Telegram ID</span>
+              </button>
+            </div>
+          </Card>
+        </motion.div>
+      )}
+
       {allDone && (
         <motion.div
           initial={{ opacity: 0, scale: 0.96 }}
@@ -172,7 +258,14 @@ export function Home() {
               Все дела ({pendingTasks.length})
             </button>
           </div>
-          <TaskCard task={nextTask} onEdit={setEditingTask} showDate />
+          <TaskCard
+            task={nextTask}
+            onEdit={(t) => {
+              setEditingTask(t);
+              setTaskSheetOpen(true);
+            }}
+            showDate
+          />
         </motion.div>
       )}
 
@@ -300,9 +393,12 @@ export function Home() {
       </motion.div>
 
       <TaskSheet
-        open={Boolean(editingTask)}
+        open={taskSheetOpen}
         editingTask={editingTask}
-        onClose={() => setEditingTask(null)}
+        onClose={() => {
+          setTaskSheetOpen(false);
+          setEditingTask(null);
+        }}
       />
 
       <BottomSheet

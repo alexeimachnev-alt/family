@@ -20,7 +20,7 @@
     <script>
       (function () {
         try {
-          var raw = localStorage.getItem('love-home-storage-v2');
+          var raw = localStorage.getItem('love-home-storage-v3');
           var parsed = raw ? JSON.parse(raw) : null;
           var state = parsed && parsed.state ? parsed.state : {};
           var pref = state.themePreference || 'system';
