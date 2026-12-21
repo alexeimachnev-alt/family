@@ -19,6 +19,7 @@ export function Layout() {
   const restrictByTelegramId = useStore((s) => s.restrictByTelegramId);
   const syncUserFromTelegramId = useStore((s) => s.syncUserFromTelegramId);
   const showToast = useStore((s) => s.showToast);
+  const syncWithCloud = useStore((s) => s.syncWithCloud);
 
   const { systemScheme } = useTelegramInit();
   const { user: tgUser, haptic } = useTelegram();
@@ -47,6 +48,37 @@ export function Layout() {
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [location.pathname]);
+
+  useEffect(() => {
+    void syncWithCloud(false);
+
+    const onWake = () => {
+      if (document.visibilityState === 'visible') {
+        void syncWithCloud(false);
+      }
+    };
+    const onOnline = () => {
+      void syncWithCloud(false);
+    };
+
+    const intervalId = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        void syncWithCloud(false);
+      }
+    }, 5000);
+
+    document.addEventListener('visibilitychange', onWake);
+    window.addEventListener('focus', onWake);
+    window.addEventListener('online', onOnline);
+
+    return () => {
+      window.clearInterval(intervalId);
+      document.removeEventListener('visibilitychange', onWake);
+      window.removeEventListener('focus', onWake);
+      window.removeEventListener('online', onOnline);
+    };
+  }, [syncWithCloud]);
+
 
   const hasAnyBoundId = Boolean(boundHusbandId || boundWifeId);
   const isAllowedById =

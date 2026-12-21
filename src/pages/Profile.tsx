@@ -18,6 +18,7 @@ import {
   IconDownload,
   IconHeart,
   IconMoon,
+  IconRefresh,
   IconSliders,
   IconSparkles,
   IconSun,
@@ -55,6 +56,10 @@ export function Profile() {
   const exportBackup = useStore((s) => s.exportBackup);
   const importBackup = useStore((s) => s.importBackup);
   const clearAllData = useStore((s) => s.clearAllData);
+  const syncStatus = useStore((s) => s.syncStatus);
+  const syncError = useStore((s) => s.syncError);
+  const lastSyncedAt = useStore((s) => s.lastSyncedAt);
+  const syncWithCloud = useStore((s) => s.syncWithCloud);
   const showToast = useStore((s) => s.showToast);
 
   const [personalizeOpen, setPersonalizeOpen] = useState(false);
@@ -311,6 +316,51 @@ export function Profile() {
         </div>
       </Card>
 
+
+      <Card padding="md" className="mb-4">
+        <div className="flex items-center justify-between gap-2 mb-2 px-1">
+          <p className="text-[12px] font-semibold uppercase tracking-wider text-ink-muted">
+            Облачная синхронизация
+          </p>
+          <Badge
+            color={
+              syncStatus === 'synced'
+                ? 'green'
+                : syncStatus === 'error'
+                  ? 'red'
+                  : 'champagne'
+            }
+            dot
+          >
+            {syncStatus === 'synced'
+              ? 'Подключено'
+              : syncStatus === 'error'
+                ? 'Ошибка'
+                : 'Обновление...'}
+          </Badge>
+        </div>
+        <p className="text-[12px] text-ink-muted px-1 mb-3 leading-snug">
+          {syncError
+            ? syncError
+            : lastSyncedAt
+              ? `Обновлено в ${new Date(lastSyncedAt).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit', second: '2-digit' })} · данные общие для обоих телефонов`
+              : 'Дела, покупки, заказы и чат автоматически синхронизируются между вами.'}
+        </p>
+        <Button
+          variant="soft"
+          size="sm"
+          fullWidth
+          icon={<IconRefresh className="w-4 h-4" />}
+          onClick={() => {
+            haptic('light');
+            void syncWithCloud(false);
+            showToast('Синхронизируем...');
+          }}
+        >
+          Обновить сейчас
+        </Button>
+      </Card>
+
       <Card padding="md" className="mb-4">
         <div className="flex items-center justify-between gap-2 mb-3 px-1">
           <div className="flex items-center gap-1.5">
@@ -518,9 +568,9 @@ export function Profile() {
         className="text-center py-4"
       >
         <p className="text-[14px] font-semibold text-gradient mb-1">LOVE HOME</p>
-        <p className="text-[12px] text-ink-muted">Данные сохраняются в памяти этого устройства</p>
+        <p className="text-[12px] text-ink-muted">Общая синхронизация · Firebase Firestore</p>
         <p className="text-[11px] text-ink-muted/80 mt-1">
-          Версия 2.1 · {husbandName} & {wifeName}
+          Версия 2.2 · {husbandName} & {wifeName}
         </p>
       </motion.div>
 

@@ -147,7 +147,7 @@ export function Chat() {
         </div>
         <p className="text-center text-[11px] text-accent-text mt-1.5 flex items-center justify-center gap-1">
           <IconHeart className="w-3 h-3" />
-          <span>Только для вас двоих · локально на устройстве</span>
+          <span>Только для вас двоих · общая синхронизация</span>
         </p>
       </motion.div>
     </div>

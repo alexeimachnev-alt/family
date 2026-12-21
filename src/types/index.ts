@@ -75,3 +75,5 @@ export interface BackupPayload {
   orders: Order[];
   messages: ChatMessage[];
 }
+
+export type SyncStatus = 'idle' | 'syncing' | 'synced' | 'error';
