@@ -20,6 +20,8 @@ import {
   pushRemoteFamilyDoc,
   type SharedFamilyData,
 } from '@/services/cloudSync';
+import { sendPartnerNotification } from '@/services/notify';
+import { MARKETPLACE_META } from '@/design-system/tokens';
 import { safeId } from '@/utils/date';
 
 const safeStorage: StateStorage = {
@@ -61,6 +63,7 @@ interface StoreState {
   accent: AccentTheme;
   hapticsEnabled: boolean;
   remindersEnabled: boolean;
+  pushNotificationsEnabled: boolean;
 
   tasks: Task[];
   shopping: ShoppingItem[];
@@ -87,6 +90,7 @@ interface StoreState {
   setAccent: (accent: AccentTheme) => void;
   setHapticsEnabled: (enabled: boolean) => void;
   setRemindersEnabled: (enabled: boolean) => void;
+  setPushNotificationsEnabled: (enabled: boolean) => void;
 
   toggleTask: (id: string) => void;
   addTask: (task: Omit<Task, 'id'>) => void;
@@ -169,6 +173,7 @@ export const useStore = create<StoreState>()(
         accent: 'rose',
         hapticsEnabled: true,
         remindersEnabled: true,
+        pushNotificationsEnabled: true,
 
         tasks: [],
         shopping: [],
@@ -319,6 +324,7 @@ export const useStore = create<StoreState>()(
         setAccent: (accent) => set({ accent }),
         setHapticsEnabled: (hapticsEnabled) => set({ hapticsEnabled }),
         setRemindersEnabled: (remindersEnabled) => set({ remindersEnabled }),
+        setPushNotificationsEnabled: (pushNotificationsEnabled) => set({ pushNotificationsEnabled }),
 
         toggleTask: (id) => {
           set((state) => ({
@@ -333,6 +339,19 @@ export const useStore = create<StoreState>()(
             tasks: [{ ...task, id: safeId('task') }, ...state.tasks],
           }));
           touch();
+          const s = get();
+          if (s.pushNotificationsEnabled) {
+            const parts: string[] = [];
+            if (task.date) parts.push(task.date);
+            if (task.time) parts.push(task.time);
+            if (task.note) parts.push(task.note);
+            void sendPartnerNotification({
+              from: s.currentUser,
+              type: 'task',
+              title: task.title,
+              details: parts.join(' · '),
+            });
+          }
         },
         updateTask: (id, patch) => {
           set((state) => ({
@@ -367,12 +386,14 @@ export const useStore = create<StoreState>()(
           touch();
         },
         addShopping: (name, quantity) => {
+          const cleanName = name.trim();
+          const cleanQty = quantity?.trim() || undefined;
           set((state) => ({
             shopping: [
               {
                 id: safeId('shop'),
-                name: name.trim(),
-                quantity: quantity?.trim() || undefined,
+                name: cleanName,
+                quantity: cleanQty,
                 addedBy: state.currentUser,
                 bought: false,
                 createdAt: new Date().toISOString(),
@@ -381,6 +402,15 @@ export const useStore = create<StoreState>()(
             ],
           }));
           touch();
+          const s = get();
+          if (s.pushNotificationsEnabled) {
+            void sendPartnerNotification({
+              from: s.currentUser,
+              type: 'shopping',
+              title: cleanName,
+              details: cleanQty ? `Количество: ${cleanQty}` : undefined,
+            });
+          }
         },
         deleteShopping: (id) => {
           const found = get().shopping.find((s) => s.id === id);
@@ -414,6 +444,19 @@ export const useStore = create<StoreState>()(
             orders: [{ ...order, id, qrData: qr }, ...state.orders],
           }));
           touch();
+          const s = get();
+          if (s.pushNotificationsEnabled) {
+            const mpName = MARKETPLACE_META[order.marketplace]?.name ?? order.marketplace;
+            const parts = [mpName];
+            if (order.code) parts.push(`Код: ${order.code}`);
+            if (order.address) parts.push(order.address);
+            void sendPartnerNotification({
+              from: s.currentUser,
+              type: 'order',
+              title: order.title,
+              details: parts.join(' · '),
+            });
+          }
           return id;
         },
         updateOrder: (id, patch) => {
@@ -458,18 +501,27 @@ export const useStore = create<StoreState>()(
         },
 
         addMessage: (text) => {
+          const cleanText = text.trim();
           set((state) => ({
             messages: [
               ...state.messages,
               {
                 id: safeId('msg'),
                 senderId: state.currentUser,
-                text: text.trim(),
+                text: cleanText,
                 timestamp: new Date().toISOString(),
               },
             ],
           }));
           touch();
+          const s = get();
+          if (s.pushNotificationsEnabled) {
+            void sendPartnerNotification({
+              from: s.currentUser,
+              type: 'chat',
+              title: cleanText,
+            });
+          }
         },
         deleteMessage: (id) => {
           set((state) => ({ messages: state.messages.filter((m) => m.id !== id) }));
@@ -599,6 +651,7 @@ export const useStore = create<StoreState>()(
         accent: state.accent,
         hapticsEnabled: state.hapticsEnabled,
         remindersEnabled: state.remindersEnabled,
+        pushNotificationsEnabled: state.pushNotificationsEnabled,
         tasks: state.tasks,
         shopping: state.shopping,
         orders: state.orders,

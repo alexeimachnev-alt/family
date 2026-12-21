@@ -10,6 +10,7 @@ import { Button } from '@/design-system/components/Button';
 import { Input, TextArea } from '@/design-system/components/Input';
 import { ACCENT_PRESETS } from '@/design-system/tokens';
 import { FAMILY_CONFIG, normalizeTelegramId } from '@/config/family';
+import { sendPartnerNotification } from '@/services/notify';
 import { safeInitial } from '@/utils/date';
 import {
   IconBell,
@@ -18,6 +19,7 @@ import {
   IconDownload,
   IconHeart,
   IconMoon,
+  IconSend,
   IconRefresh,
   IconSliders,
   IconSparkles,
@@ -51,6 +53,8 @@ export function Profile() {
   const setHapticsEnabled = useStore((s) => s.setHapticsEnabled);
   const remindersEnabled = useStore((s) => s.remindersEnabled);
   const setRemindersEnabled = useStore((s) => s.setRemindersEnabled);
+  const pushNotificationsEnabled = useStore((s) => s.pushNotificationsEnabled);
+  const setPushNotificationsEnabled = useStore((s) => s.setPushNotificationsEnabled);
   const tasks = useStore((s) => s.tasks);
   const shopping = useStore((s) => s.shopping);
   const exportBackup = useStore((s) => s.exportBackup);
@@ -75,6 +79,7 @@ export function Profile() {
   const [draftWifeTgId, setDraftWifeTgId] = useState(wifeTelegramId);
   const [importText, setImportText] = useState('');
   const [importError, setImportError] = useState('');
+  const [testingPush, setTestingPush] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const doneTasks = tasks.filter((t) => t.status === 'done').length;
@@ -487,7 +492,7 @@ export function Profile() {
           </div>
           <div className="flex-1 min-w-0">
             <p className="text-[15px] font-medium text-ink-primary">Уведомления и отклик</p>
-            <p className="text-[12px] text-ink-muted">Точки-напоминания и вибрация Telegram</p>
+            <p className="text-[12px] text-ink-muted">Push в Telegram, точки и вибрация</p>
           </div>
           <IconChevronRight className="w-4 h-4 text-ink-muted" />
         </button>
@@ -570,7 +575,7 @@ export function Profile() {
         <p className="text-[14px] font-semibold text-gradient mb-1">LOVE HOME</p>
         <p className="text-[12px] text-ink-muted">Общая синхронизация · Firebase Firestore</p>
         <p className="text-[11px] text-ink-muted/80 mt-1">
-          Версия 2.2 · {husbandName} & {wifeName}
+          Версия 2.3 · {husbandName} & {wifeName}
         </p>
       </motion.div>
 
@@ -696,6 +701,30 @@ export function Profile() {
           <button
             type="button"
             onClick={() => {
+              const next = !pushNotificationsEnabled;
+              setPushNotificationsEnabled(next);
+              haptic('selection');
+            }}
+            className="w-full flex items-center justify-between gap-3 p-4 rounded-2xl bg-surface border border-line text-left"
+          >
+            <div>
+              <p className="text-[14px] font-semibold text-ink-primary">Push-уведомления в Telegram</p>
+              <p className="text-[12px] text-ink-muted">
+                Отправлять партнёру сообщение от бота о новых делах, покупках, заказах и чате
+              </p>
+            </div>
+            <span
+              className={`w-11 h-6 rounded-full p-0.5 flex items-center flex-shrink-0 transition-colors ${
+                pushNotificationsEnabled ? 'bg-accent justify-end' : 'bg-surface-muted justify-start'
+              }`}
+            >
+              <motion.span layout className="w-5 h-5 rounded-full bg-white shadow-card block" />
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
               setRemindersEnabled(!remindersEnabled);
               haptic('selection');
             }}
@@ -739,6 +768,36 @@ export function Profile() {
               <motion.span layout className="w-5 h-5 rounded-full bg-white shadow-card block" />
             </span>
           </button>
+
+          <div className="pt-1">
+            <Button
+              variant="rose"
+              fullWidth
+              size="md"
+              disabled={testingPush}
+              icon={<IconSend className="w-4 h-4" />}
+              onClick={async () => {
+                setTestingPush(true);
+                const partnerName = currentUser === 'husband' ? wifeName : husbandName;
+                const res = await sendPartnerNotification({
+                  from: currentUser,
+                  type: 'chat',
+                  title: 'Тестовое уведомление LOVE HOME ❤️',
+                  details: 'Уведомления работают!',
+                });
+                setTestingPush(false);
+                if (res.ok) {
+                  haptic('success');
+                  showToast(`Отправлено: ${partnerName}`);
+                } else {
+                  haptic('error');
+                  showToast(res.error || 'Не удалось отправить');
+                }
+              }}
+            >
+              {testingPush ? 'Отправляем...' : `Тест уведомления (${currentUser === 'husband' ? wifeName : husbandName})`}
+            </Button>
+          </div>
         </div>
       </BottomSheet>
 
