@@ -186,12 +186,12 @@ export function OrderSheet({ open, onClose, editingOrder, onDeleted }: OrderShee
         <div className="grid grid-cols-2 gap-3">
           <Input
             label="Код получения"
-            placeholder="284756193"
+            placeholder={marketplace === 'ozon' ? '4283 0017 * 6640' : '284756193'}
             value={code}
             onChange={(e) => setCode(e.target.value)}
           />
           <Input
-            label="Данные для QR"
+            label="Данные кода"
             placeholder="Как код, если пусто"
             value={qrData}
             onChange={(e) => setQrData(e.target.value)}

@@ -96,3 +96,8 @@ export const IconRefresh = (p: SVGProps<SVGSVGElement>) => (
 export const IconSliders = (p: SVGProps<SVGSVGElement>) => (
   <svg {...base} {...p}><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6" /></svg>
 );
+export const IconBarcode = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base} {...p}>
+    <path d="M3 5v14M7 5v14M10 5v14M14 5v14M17 5v14M21 5v14" />
+  </svg>
+);

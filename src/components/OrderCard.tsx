@@ -1,6 +1,6 @@
 import { motion } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
-import { IconChevronRight, IconMapPin, IconPackage, IconQR } from './icons';
+import { IconBarcode, IconChevronRight, IconMapPin, IconPackage, IconQR } from './icons';
 import { Badge } from '@/design-system/components/Badge';
 import { MARKETPLACE_META, ORDER_STATUS_META } from '@/design-system/tokens';
 import { formatRuDate } from '@/utils/date';
@@ -14,6 +14,7 @@ export function OrderCard({ order }: { order: Order }) {
   const mp = MARKETPLACE_META[order.marketplace];
   const status = ORDER_STATUS_META[order.status];
   const dateLabel = formatRuDate(order.arrivalDate);
+  const isOzon = order.marketplace === 'ozon';
 
   const dateLine =
     order.status === 'picked'
@@ -76,8 +77,8 @@ export function OrderCard({ order }: { order: Order }) {
           onClick={openDetails}
           className="mt-4 w-full flex items-center justify-center gap-2 h-12 cta-gradient text-white rounded-2xl font-medium text-[14px] shadow-rose hover:opacity-95 active:scale-[0.98] transition-all"
         >
-          <IconQR className="w-4 h-4" />
-          <span>Открыть QR-код</span>
+          {isOzon ? <IconBarcode className="w-4 h-4" /> : <IconQR className="w-4 h-4" />}
+          <span>{isOzon ? 'Открыть штрихкод' : 'Открыть QR-код'}</span>
           <IconChevronRight className="w-4 h-4" />
         </button>
       )}
