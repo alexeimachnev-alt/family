@@ -1,55 +1,578 @@
+import { useRef, useState, type ChangeEvent } from 'react';
 import { motion } from 'framer-motion';
+import { useNavigate } from 'react-router-dom';
 import { useStore } from '@/store/useStore';
+import { useTelegram } from '@/hooks/useTelegram';
 import { Card } from '@/design-system/components/Card';
-import { IconHeart, IconMoon, IconSun, IconBell, IconSparkles, IconChevronRight } from '@/components/icons';
+import { BottomSheet } from '@/design-system/components/BottomSheet';
+import { Button } from '@/design-system/components/Button';
+import { Input, TextArea } from '@/design-system/components/Input';
+import { ACCENT_PRESETS } from '@/design-system/tokens';
+import { safeInitial } from '@/utils/date';
+import {
+  IconBell,
+  IconChevronRight,
+  IconDownload,
+  IconHeart,
+  IconMoon,
+  IconRefresh,
+  IconSliders,
+  IconSparkles,
+  IconSun,
+  IconUpload,
+} from '@/components/icons';
+import type { ThemePreference } from '@/types';
+
 export function Profile() {
-  const { husbandName, wifeName, theme, setTheme, tasks, shopping } = useStore();
+  const navigate = useNavigate();
+  const { haptic, user: tgUser } = useTelegram();
+
+  const currentUser = useStore((s) => s.currentUser);
+  const setCurrentUser = useStore((s) => s.setCurrentUser);
+  const husbandName = useStore((s) => s.husbandName);
+  const wifeName = useStore((s) => s.wifeName);
+  const coupleSubtitle = useStore((s) => s.coupleSubtitle);
+  const updateProfile = useStore((s) => s.updateProfile);
+  const themePreference = useStore((s) => s.themePreference);
+  const setThemePreference = useStore((s) => s.setThemePreference);
+  const accent = useStore((s) => s.accent);
+  const setAccent = useStore((s) => s.setAccent);
+  const hapticsEnabled = useStore((s) => s.hapticsEnabled);
+  const setHapticsEnabled = useStore((s) => s.setHapticsEnabled);
+  const remindersEnabled = useStore((s) => s.remindersEnabled);
+  const setRemindersEnabled = useStore((s) => s.setRemindersEnabled);
+  const tasks = useStore((s) => s.tasks);
+  const shopping = useStore((s) => s.shopping);
+  const exportBackup = useStore((s) => s.exportBackup);
+  const importBackup = useStore((s) => s.importBackup);
+  const resetDemoData = useStore((s) => s.resetDemoData);
+  const showToast = useStore((s) => s.showToast);
+
+  const [personalizeOpen, setPersonalizeOpen] = useState(false);
+  const [notifyOpen, setNotifyOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
+  const [resetOpen, setResetOpen] = useState(false);
+
+  const [draftHusband, setDraftHusband] = useState(husbandName);
+  const [draftWife, setDraftWife] = useState(wifeName);
+  const [draftSubtitle, setDraftSubtitle] = useState(coupleSubtitle);
+  const [importText, setImportText] = useState('');
+  const [importError, setImportError] = useState('');
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
   const doneTasks = tasks.filter((t) => t.status === 'done').length;
   const boughtItems = shopping.filter((s) => s.bought).length;
+
+  const openPersonalize = () => {
+    setDraftHusband(husbandName);
+    setDraftWife(wifeName);
+    setDraftSubtitle(coupleSubtitle);
+    setPersonalizeOpen(true);
+  };
+
+  const savePersonalize = () => {
+    updateProfile({
+      husbandName: draftHusband,
+      wifeName: draftWife,
+      coupleSubtitle: draftSubtitle,
+    });
+    haptic('success');
+    showToast('Профиль сохранён');
+    setPersonalizeOpen(false);
+  };
+
+  const handleExport = async () => {
+    const json = JSON.stringify(exportBackup(), null, 2);
+    try {
+      const blob = new Blob([json], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'love-home-backup.json';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      haptic('success');
+      showToast('Копия скачана');
+    } catch {
+      try {
+        await navigator.clipboard.writeText(json);
+        haptic('success');
+        showToast('Копия скопирована в буфер');
+      } catch {
+        showToast('Не удалось экспортировать');
+      }
+    }
+  };
+
+  const handleCopyBackup = async () => {
+    const json = JSON.stringify(exportBackup());
+    try {
+      await navigator.clipboard.writeText(json);
+      haptic('success');
+      showToast('JSON-копия скопирована');
+    } catch {
+      showToast('Скопировать не удалось');
+    }
+  };
+
+  const applyImportJson = (rawText: string) => {
+    setImportError('');
+    try {
+      const parsed = JSON.parse(rawText);
+      const res = importBackup(parsed);
+      if (res.ok) {
+        haptic('success');
+        showToast('Данные восстановлены');
+        setImportText('');
+        setImportOpen(false);
+      } else {
+        setImportError(res.error ?? 'Ошибка импорта');
+      }
+    } catch {
+      setImportError('Некорректный JSON');
+    }
+  };
+
+  const handleFilePick = (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        applyImportJson(reader.result);
+      }
+    };
+    reader.readAsText(file);
+    e.target.value = '';
+  };
+
+  const themeOptions: Array<{ id: ThemePreference; label: string; icon: typeof IconSun }> = [
+    { id: 'light', label: 'Светлая', icon: IconSun },
+    { id: 'dark', label: 'Тёмная', icon: IconMoon },
+    { id: 'system', label: 'Авто', icon: IconSliders },
+  ];
+
   return (
-    <div className="px-5 pt-4">
-      <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="flex flex-col items-center text-center mb-6 pt-4">
+    <div
+      className="px-5"
+      style={{ paddingTop: 'calc(16px + var(--safe-top))' }}
+    >
+      <motion.div
+        initial={{ opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        className="flex flex-col items-center text-center mb-6 pt-2"
+      >
         <div className="relative mb-4">
           <div className="flex -space-x-4">
-            <div className="w-20 h-20 rounded-full bg-gradient-to-br from-[#F2DDE2] to-[#DDA8B2] flex items-center justify-center text-[28px] font-bold text-white border-4 border-white shadow-soft">{husbandName[0]}</div>
-            <div className="w-20 h-20 rounded-full bg-gradient-to-br from-[#EEE8DF] to-[#D6C1A1] flex items-center justify-center text-[28px] font-bold text-white border-4 border-white shadow-soft">{wifeName[0]}</div>
+            <div className="w-20 h-20 rounded-full accent-gradient flex items-center justify-center text-[28px] font-bold text-white border-4 border-canvas shadow-soft">
+              {safeInitial(husbandName)}
+            </div>
+            <div className="w-20 h-20 rounded-full bg-gradient-to-br from-[#EEE8DF] to-[#D6C1A1] flex items-center justify-center text-[28px] font-bold text-white border-4 border-canvas shadow-soft">
+              {safeInitial(wifeName)}
+            </div>
           </div>
-          <div className="absolute -bottom-1 left-1/2 -translate-x-1/2 w-8 h-8 rounded-full bg-white flex items-center justify-center shadow-soft"><IconHeart className="w-4 h-4 text-[#DDA8B2]" /></div>
+          <div className="absolute -bottom-1 left-1/2 -translate-x-1/2 w-8 h-8 rounded-full bg-surface border border-line flex items-center justify-center shadow-soft">
+            <IconHeart className="w-4 h-4 text-accent" />
+          </div>
         </div>
-        <h1 className="text-[22px] font-bold font-display text-[#353535] dark:text-[#F5F2EE]">{husbandName} & {wifeName}</h1>
-        <p className="text-[13px] text-[#8A8680] mt-1">Ваша семейная пара ❤️</p>
+        <h1 className="text-[22px] font-bold font-display text-ink-primary">
+          {husbandName} & {wifeName}
+        </h1>
+        <p className="text-[13px] text-ink-muted mt-1">{coupleSubtitle}</p>
       </motion.div>
+
       <div className="grid grid-cols-3 gap-2.5 mb-5">
-        {[{ label: 'Дел', value: tasks.length, accent: '#DDA8B2' }, { label: 'Выполнено', value: doneTasks, accent: '#D6C1A1' }, { label: 'Покупок', value: boughtItems, accent: '#C88A94' }].map((stat, i) => (
-          <motion.div key={stat.label} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.05 * i }}>
-            <Card padding="md" className="text-center">
-              <p className="text-[24px] font-bold font-display" style={{ color: stat.accent }}>{stat.value}</p>
-              <p className="text-[11px] text-[#8A8680] font-medium mt-0.5">{stat.label}</p>
+        {[
+          { label: 'Дел', value: tasks.length, color: 'text-accent', path: '/tasks' },
+          { label: 'Выполнено', value: doneTasks, color: 'text-[#C2A47C]', path: '/tasks' },
+          { label: 'Покупок', value: boughtItems, color: 'text-accent-text', path: '/shopping' },
+        ].map((stat, i) => (
+          <motion.div
+            key={stat.label}
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.04 * i }}
+          >
+            <Card
+              padding="md"
+              hover
+              onClick={() => navigate(stat.path)}
+              className="text-center"
+            >
+              <p className={`text-[24px] font-bold font-display ${stat.color}`}>{stat.value}</p>
+              <p className="text-[11px] text-ink-muted font-medium mt-0.5">{stat.label}</p>
             </Card>
           </motion.div>
         ))}
       </div>
-      <Card padding="none" className="mb-5 overflow-hidden">
-        {[
-          { icon: theme === 'dark' ? IconSun : IconMoon, label: theme === 'dark' ? 'Светлая тема' : 'Тёмная тема', onClick: () => setTheme(theme === 'dark' ? 'light' : 'dark'), right: <div className={`w-11 h-6 rounded-full p-0.5 transition-colors ${theme === 'dark' ? 'bg-[#DDA8B2]' : 'bg-[#EEE8DF]'}`}><motion.div layout className="w-5 h-5 rounded-full bg-white shadow-soft" /></div> },
-          { icon: IconBell, label: 'Уведомления', right: <IconChevronRight className="w-4 h-4 text-[#8A8680]" /> },
-          { icon: IconSparkles, label: 'Персонализация', right: <IconChevronRight className="w-4 h-4 text-[#8A8680]" /> },
-        ].map((item, i) => {
-          const Icon = item.icon;
-          return (
-            <button key={item.label} onClick={item.onClick} className={`flex items-center gap-3 w-full px-4 py-3.5 text-left hover:bg-[#FAF9F6] transition-colors ${i !== 0 ? 'border-t border-[#EEE8DF]/60' : ''}`}>
-              <div className="w-9 h-9 rounded-xl bg-[#F4F0EA] flex items-center justify-center"><Icon className="w-4 h-4 text-[#6B6660]" /></div>
-              <span className="flex-1 text-[15px] font-medium text-[#353535] dark:text-[#F5F2EE]">{item.label}</span>
-              {item.right}
+
+      <Card padding="md" className="mb-4">
+        <p className="text-[12px] font-semibold uppercase tracking-wider text-ink-muted mb-2.5 px-1">
+          Кто сейчас в приложении
+        </p>
+        <div className="grid grid-cols-2 gap-2">
+          {[
+            { role: 'husband' as const, name: husbandName },
+            { role: 'wife' as const, name: wifeName },
+          ].map((m) => (
+            <button
+              key={m.role}
+              type="button"
+              onClick={() => {
+                setCurrentUser(m.role);
+                haptic('selection');
+              }}
+              className={`h-11 px-3 rounded-2xl text-[14px] font-medium flex items-center justify-center gap-2 border transition-colors ${
+                currentUser === m.role
+                  ? 'bg-accent-soft text-accent-text border-accent/40'
+                  : 'bg-surface-muted/60 text-ink-secondary border-transparent'
+              }`}
+            >
+              <span className="w-6 h-6 rounded-full accent-gradient text-white text-[11px] font-bold flex items-center justify-center flex-shrink-0">
+                {safeInitial(m.name)}
+              </span>
+              <span className="truncate">{m.name}</span>
             </button>
-          );
-        })}
+          ))}
+        </div>
+        {tgUser?.first_name && (
+          <button
+            type="button"
+            onClick={() => {
+              if (currentUser === 'husband') updateProfile({ husbandName: tgUser.first_name });
+              else updateProfile({ wifeName: tgUser.first_name });
+              haptic('success');
+              showToast(`Имя обновлено: ${tgUser.first_name}`);
+            }}
+            className="mt-2.5 w-full h-9 rounded-xl bg-surface-muted text-[12px] font-medium text-ink-secondary"
+          >
+            Подставить имя из Telegram ({tgUser.first_name})
+          </button>
+        )}
       </Card>
-      <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.3 }} className="text-center py-6">
+
+      <Card padding="md" className="mb-4">
+        <p className="text-[12px] font-semibold uppercase tracking-wider text-ink-muted mb-2.5 px-1">
+          Оформление
+        </p>
+        <div className="grid grid-cols-3 gap-2">
+          {themeOptions.map((opt) => {
+            const Icon = opt.icon;
+            const active = themePreference === opt.id;
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => {
+                  setThemePreference(opt.id);
+                  haptic('selection');
+                }}
+                className={`h-10 px-2 rounded-2xl text-[12px] font-medium flex items-center justify-center gap-1.5 border transition-colors ${
+                  active
+                    ? 'bg-accent-soft text-accent-text border-accent/40'
+                    : 'bg-surface-muted/60 text-ink-secondary border-transparent'
+                }`}
+              >
+                <Icon className="w-3.5 h-3.5" />
+                <span>{opt.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      </Card>
+
+      <Card padding="none" className="mb-4 overflow-hidden">
+        <button
+          type="button"
+          onClick={() => {
+            haptic('light');
+            setNotifyOpen(true);
+          }}
+          className="flex items-center gap-3 w-full px-4 py-3.5 text-left hover:bg-canvas-soft transition-colors"
+        >
+          <div className="w-9 h-9 rounded-xl bg-surface-muted flex items-center justify-center">
+            <IconBell className="w-4 h-4 text-ink-secondary" />
+          </div>
+          <div className="flex-1 min-w-0">
+            <p className="text-[15px] font-medium text-ink-primary">Уведомления и отклик</p>
+            <p className="text-[12px] text-ink-muted">Точки-напоминания и вибрация Telegram</p>
+          </div>
+          <IconChevronRight className="w-4 h-4 text-ink-muted" />
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            haptic('light');
+            openPersonalize();
+          }}
+          className="flex items-center gap-3 w-full px-4 py-3.5 text-left hover:bg-canvas-soft transition-colors border-t border-line"
+        >
+          <div className="w-9 h-9 rounded-xl bg-surface-muted flex items-center justify-center">
+            <IconSparkles className="w-4 h-4 text-ink-secondary" />
+          </div>
+          <div className="flex-1 min-w-0">
+            <p className="text-[15px] font-medium text-ink-primary">Персонализация</p>
+            <p className="text-[12px] text-ink-muted">Имена пары, подпись и цвет акцента</p>
+          </div>
+          <IconChevronRight className="w-4 h-4 text-ink-muted" />
+        </button>
+      </Card>
+
+      <Card padding="none" className="mb-5 overflow-hidden">
+        <button
+          type="button"
+          onClick={handleExport}
+          className="flex items-center gap-3 w-full px-4 py-3.5 text-left hover:bg-canvas-soft transition-colors"
+        >
+          <div className="w-9 h-9 rounded-xl bg-surface-muted flex items-center justify-center">
+            <IconDownload className="w-4 h-4 text-ink-secondary" />
+          </div>
+          <div className="flex-1 min-w-0">
+            <p className="text-[15px] font-medium text-ink-primary">Экспорт резервной копии</p>
+            <p className="text-[12px] text-ink-muted">Сохранить все списки и заказы в JSON</p>
+          </div>
+          <IconChevronRight className="w-4 h-4 text-ink-muted" />
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            setImportError('');
+            setImportOpen(true);
+          }}
+          className="flex items-center gap-3 w-full px-4 py-3.5 text-left hover:bg-canvas-soft transition-colors border-t border-line"
+        >
+          <div className="w-9 h-9 rounded-xl bg-surface-muted flex items-center justify-center">
+            <IconUpload className="w-4 h-4 text-ink-secondary" />
+          </div>
+          <div className="flex-1 min-w-0">
+            <p className="text-[15px] font-medium text-ink-primary">Импорт копии</p>
+            <p className="text-[12px] text-ink-muted">Перенести данные на другой телефон</p>
+          </div>
+          <IconChevronRight className="w-4 h-4 text-ink-muted" />
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setResetOpen(true)}
+          className="flex items-center gap-3 w-full px-4 py-3.5 text-left hover:bg-canvas-soft transition-colors border-t border-line"
+        >
+          <div className="w-9 h-9 rounded-xl bg-[#F8E2E2] dark:bg-[#E06C6C]/20 flex items-center justify-center">
+            <IconRefresh className="w-4 h-4 text-[#B84C4C] dark:text-[#F0AAAA]" />
+          </div>
+          <div className="flex-1 min-w-0">
+            <p className="text-[15px] font-medium text-[#B84C4C] dark:text-[#F0AAAA]">
+              Сбросить к демо-данным
+            </p>
+          </div>
+        </button>
+      </Card>
+
+      <motion.div
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        transition={{ delay: 0.25 }}
+        className="text-center py-4"
+      >
         <p className="text-[14px] font-semibold text-gradient mb-1">LOVE HOME</p>
-        <p className="text-[12px] text-[#8A8680]">Сделано с любовью ❤️</p>
-        <p className="text-[11px] text-[#B8B4AE] mt-1">Версия 1.0 · Soft Luxury</p>
+        <p className="text-[12px] text-ink-muted">Данные сохраняются в памяти этого устройства</p>
+        <p className="text-[11px] text-ink-muted/80 mt-1">Версия 2.0 · Soft Luxury</p>
       </motion.div>
+
+      <BottomSheet
+        open={personalizeOpen}
+        onClose={() => setPersonalizeOpen(false)}
+        title="Персонализация"
+      >
+        <div className="space-y-4 pb-2">
+          <Input
+            label="Имя партнёра 1"
+            value={draftHusband}
+            onChange={(e) => setDraftHusband(e.target.value)}
+            placeholder="Александр"
+          />
+          <Input
+            label="Имя партнёра 2"
+            value={draftWife}
+            onChange={(e) => setDraftWife(e.target.value)}
+            placeholder="Анастасия"
+          />
+          <Input
+            label="Подпись пары"
+            value={draftSubtitle}
+            onChange={(e) => setDraftSubtitle(e.target.value)}
+            placeholder="Ваша семейная пара ❤️"
+          />
+          <div>
+            <label className="block text-[13px] font-medium text-ink-secondary mb-2 ml-1">
+              Оттенок акцента
+            </label>
+            <div className="grid grid-cols-3 gap-2">
+              {ACCENT_PRESETS.map((p) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() => {
+                    setAccent(p.id);
+                    haptic('selection');
+                  }}
+                  className={`p-2.5 rounded-2xl border text-center transition-colors ${
+                    accent === p.id
+                      ? 'bg-accent-soft border-accent/50 text-accent-text'
+                      : 'bg-surface border-line text-ink-secondary'
+                  }`}
+                >
+                  <span
+                    className="block w-8 h-8 rounded-full mx-auto mb-1.5 shadow-card"
+                    style={{
+                      background: `linear-gradient(135deg, ${p.swatch} 0%, ${p.secondary} 100%)`,
+                    }}
+                  />
+                  <span className="text-[11px] font-medium leading-tight block">{p.label}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+          <Button onClick={savePersonalize} variant="rose" fullWidth size="lg">
+            Сохранить
+          </Button>
+        </div>
+      </BottomSheet>
+
+      <BottomSheet
+        open={notifyOpen}
+        onClose={() => setNotifyOpen(false)}
+        title="Уведомления и отклик"
+      >
+        <div className="space-y-3 pb-2">
+          <button
+            type="button"
+            onClick={() => {
+              setRemindersEnabled(!remindersEnabled);
+              haptic('selection');
+            }}
+            className="w-full flex items-center justify-between gap-3 p-4 rounded-2xl bg-surface border border-line text-left"
+          >
+            <div>
+              <p className="text-[14px] font-semibold text-ink-primary">Точки-напоминания</p>
+              <p className="text-[12px] text-ink-muted">
+                Подсвечивать важные дела и заказы, готовые к выдаче
+              </p>
+            </div>
+            <span
+              className={`w-11 h-6 rounded-full p-0.5 flex items-center flex-shrink-0 transition-colors ${
+                remindersEnabled ? 'bg-accent justify-end' : 'bg-surface-muted justify-start'
+              }`}
+            >
+              <motion.span layout className="w-5 h-5 rounded-full bg-white shadow-card block" />
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              const next = !hapticsEnabled;
+              setHapticsEnabled(next);
+              if (next) haptic('success');
+            }}
+            className="w-full flex items-center justify-between gap-3 p-4 rounded-2xl bg-surface border border-line text-left"
+          >
+            <div>
+              <p className="text-[14px] font-semibold text-ink-primary">Виброотклик Telegram</p>
+              <p className="text-[12px] text-ink-muted">
+                Лёгкий тактильный отклик при нажатиях и отметках
+              </p>
+            </div>
+            <span
+              className={`w-11 h-6 rounded-full p-0.5 flex items-center flex-shrink-0 transition-colors ${
+                hapticsEnabled ? 'bg-accent justify-end' : 'bg-surface-muted justify-start'
+              }`}
+            >
+              <motion.span layout className="w-5 h-5 rounded-full bg-white shadow-card block" />
+            </span>
+          </button>
+        </div>
+      </BottomSheet>
+
+      <BottomSheet
+        open={importOpen}
+        onClose={() => setImportOpen(false)}
+        title="Импорт резервной копии"
+      >
+        <div className="space-y-4 pb-2">
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="application/json,.json"
+            className="hidden"
+            onChange={handleFilePick}
+          />
+          <Button
+            variant="soft"
+            fullWidth
+            icon={<IconUpload className="w-4 h-4" />}
+            onClick={() => fileInputRef.current?.click()}
+          >
+            Выбрать JSON-файл
+          </Button>
+          <Button variant="secondary" fullWidth onClick={handleCopyBackup}>
+            Скопировать текущую копию в буфер
+          </Button>
+          <TextArea
+            label="Или вставьте JSON-текст"
+            placeholder='{"version": 2, ...}'
+            value={importText}
+            onChange={(e) => {
+              setImportText(e.target.value);
+              setImportError('');
+            }}
+            error={importError || undefined}
+            rows={4}
+          />
+          <Button
+            variant="rose"
+            fullWidth
+            size="lg"
+            disabled={!importText.trim()}
+            onClick={() => applyImportJson(importText)}
+          >
+            Восстановить данные
+          </Button>
+        </div>
+      </BottomSheet>
+
+      <BottomSheet
+        open={resetOpen}
+        onClose={() => setResetOpen(false)}
+        title="Сбросить данные?"
+      >
+        <div className="space-y-4 pb-2">
+          <p className="text-[14px] text-ink-secondary leading-relaxed">
+            Все текущие дела, покупки, заказы и сообщения на этом устройстве будут заменены на демонстрационный набор. Имена и выбранная тема сохранятся.
+          </p>
+          <div className="space-y-2">
+            <Button
+              variant="danger"
+              fullWidth
+              size="lg"
+              onClick={() => {
+                resetDemoData();
+                haptic('warning');
+                showToast('Демо-данные восстановлены');
+                setResetOpen(false);
+              }}
+            >
+              Да, сбросить
+            </Button>
+            <Button variant="secondary" fullWidth size="md" onClick={() => setResetOpen(false)}>
+              Отмена
+            </Button>
+          </div>
+        </div>
+      </BottomSheet>
     </div>
   );
 }

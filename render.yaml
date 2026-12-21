@@ -1,4 +1,5 @@
-# Static site. Render rebuilds and republishes on every push to main.
+# Static site on Render Free/Hobby tier.
+# Note: manually created services should verify SPA rewrite /* -> /index.html in dashboard.
 staticSites:
   - name: love-home
     branch: main
