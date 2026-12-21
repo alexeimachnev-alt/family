@@ -1,6 +1,5 @@
 import { useEffect } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
-import { AnimatePresence, motion } from 'framer-motion';
 import { BottomNav } from './BottomNav';
 import { ToastHost } from '@/design-system/components/Toast';
 import { useStore } from '@/store/useStore';
@@ -24,6 +23,10 @@ export function Layout() {
     syncTelegramChrome(isDark);
   }, [isDark, accent]);
 
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [location.pathname]);
+
   return (
     <div className="min-h-screen bg-canvas text-ink-primary transition-colors duration-200">
       <div
@@ -36,18 +39,9 @@ export function Layout() {
               : { minHeight: 'var(--app-height)', paddingBottom: 'calc(96px + var(--safe-bottom))' }
         }
       >
-        <AnimatePresence mode="wait">
-          <motion.div
-            key={location.pathname}
-            initial={{ opacity: 0, y: 6 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -4 }}
-            transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-            className={isChat ? 'h-full' : undefined}
-          >
-            <Outlet />
-          </motion.div>
-        </AnimatePresence>
+        <div className={isChat ? 'h-full' : undefined}>
+          <Outlet />
+        </div>
       </div>
       <ToastHost />
       <BottomNav />
