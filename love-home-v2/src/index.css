@@ -1,0 +1,187 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --color-bg-rgb: 250 249 246;
+  --color-bg-soft-rgb: 244 240 234;
+  --color-card-rgb: 255 255 255;
+  --color-card-muted-rgb: 244 240 234;
+  --color-text-rgb: 53 53 53;
+  --color-text-secondary-rgb: 107 102 96;
+  --color-text-muted-rgb: 138 134 128;
+  --color-border-rgb: 238 232 223;
+  --color-accent-rgb: 221 168 178;
+  --color-accent-soft-rgb: 242 221 226;
+  --color-accent-deep-rgb: 200 138 148;
+  --color-accent-text-rgb: 184 122 132;
+  --color-accent-2-rgb: 214 193 161;
+
+  --color-bg: rgb(var(--color-bg-rgb));
+  --color-bg-soft: rgb(var(--color-bg-soft-rgb));
+  --color-card: rgb(var(--color-card-rgb));
+  --color-text: rgb(var(--color-text-rgb));
+  --color-border: rgb(var(--color-border-rgb));
+  --color-accent: rgb(var(--color-accent-rgb));
+  --color-accent-soft: rgb(var(--color-accent-soft-rgb));
+  --color-accent-deep: rgb(var(--color-accent-deep-rgb));
+  --color-accent-2: rgb(var(--color-accent-2-rgb));
+  --color-accent-ring: rgba(221, 168, 178, 0.2);
+
+  --color-glass: rgba(255, 255, 255, 0.8);
+  --color-glass-border: rgba(255, 255, 255, 0.72);
+  --shadow-soft: 0 4px 24px -8px rgba(53, 53, 53, 0.09);
+  --shadow-card: 0 2px 12px -4px rgba(53, 53, 53, 0.06);
+  --shadow-float: 0 12px 40px -12px rgba(53, 53, 53, 0.14);
+  --shadow-accent: 0 8px 24px -8px rgba(200, 138, 148, 0.45);
+
+  --tg-safe-top: 0px;
+  --tg-safe-bottom: 0px;
+  --safe-top: max(env(safe-area-inset-top, 0px), var(--tg-safe-top));
+  --safe-bottom: max(env(safe-area-inset-bottom, 0px), var(--tg-safe-bottom));
+  --app-height: 100vh;
+}
+
+@supports (height: 100dvh) {
+  :root {
+    --app-height: 100dvh;
+  }
+}
+
+:root[data-accent='champagne'] {
+  --color-accent-rgb: 207 180 139;
+  --color-accent-soft-rgb: 242 232 216;
+  --color-accent-deep-rgb: 181 149 104;
+  --color-accent-text-rgb: 156 125 82;
+  --color-accent-2-rgb: 221 168 178;
+  --color-accent-ring: rgba(207, 180, 139, 0.24);
+  --shadow-accent: 0 8px 24px -8px rgba(181, 149, 104, 0.4);
+}
+
+:root[data-accent='sage'] {
+  --color-accent-rgb: 142 178 155;
+  --color-accent-soft-rgb: 221 235 226;
+  --color-accent-deep-rgb: 108 147 123;
+  --color-accent-text-rgb: 86 123 100;
+  --color-accent-2-rgb: 214 193 161;
+  --color-accent-ring: rgba(142, 178, 155, 0.24);
+  --shadow-accent: 0 8px 24px -8px rgba(108, 147, 123, 0.4);
+}
+
+.dark {
+  --color-bg-rgb: 23 23 25;
+  --color-bg-soft-rgb: 30 30 34;
+  --color-card-rgb: 36 36 40;
+  --color-card-muted-rgb: 44 44 50;
+  --color-text-rgb: 245 242 238;
+  --color-text-secondary-rgb: 200 196 190;
+  --color-text-muted-rgb: 147 143 137;
+  --color-border-rgb: 50 50 56;
+  --color-accent-soft-rgb: 66 47 52;
+  --color-accent-text-rgb: 233 190 198;
+
+  --color-glass: rgba(36, 36, 40, 0.84);
+  --color-glass-border: rgba(255, 255, 255, 0.08);
+  --shadow-soft: 0 6px 28px -8px rgba(0, 0, 0, 0.45);
+  --shadow-card: 0 2px 14px -4px rgba(0, 0, 0, 0.35);
+  --shadow-float: 0 14px 42px -12px rgba(0, 0, 0, 0.6);
+}
+
+.dark[data-accent='champagne'] {
+  --color-accent-soft-rgb: 62 54 42;
+  --color-accent-text-rgb: 227 203 166;
+}
+
+.dark[data-accent='sage'] {
+  --color-accent-soft-rgb: 42 58 48;
+  --color-accent-text-rgb: 178 209 189;
+}
+
+* {
+  -webkit-tap-highlight-color: transparent;
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+  margin: 0;
+  padding: 0;
+  overscroll-behavior-y: none;
+}
+
+body {
+  font-family: 'Inter', 'Manrope', system-ui, -apple-system, sans-serif;
+  background-color: var(--color-bg);
+  color: var(--color-text);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+button,
+input,
+textarea,
+select {
+  font-family: inherit;
+}
+
+input[type='date'],
+input[type='time'] {
+  color-scheme: light;
+}
+
+.dark input[type='date'],
+.dark input[type='time'] {
+  color-scheme: dark;
+}
+
+::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+}
+
+@layer components {
+  .glass-card {
+    background: var(--color-glass);
+    backdrop-filter: blur(20px) saturate(180%);
+    -webkit-backdrop-filter: blur(20px) saturate(180%);
+    border: 1px solid var(--color-glass-border);
+  }
+
+  .accent-surface {
+    background: linear-gradient(135deg, var(--color-accent-soft) 0%, var(--color-bg-soft) 100%);
+    border: 1px solid rgb(var(--color-accent-rgb) / 0.24);
+  }
+
+  .dark .accent-surface {
+    background: linear-gradient(135deg, var(--color-accent-soft) 0%, var(--color-card) 100%);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+  }
+
+  .accent-gradient {
+    background: linear-gradient(135deg, var(--color-accent) 0%, var(--color-accent-deep) 100%);
+  }
+
+  .cta-gradient {
+    background: linear-gradient(90deg, var(--color-accent) 0%, var(--color-accent-2) 100%);
+  }
+
+  .text-gradient {
+    background: linear-gradient(135deg, var(--color-accent) 0%, var(--color-accent-2) 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+
+  .input-shell {
+    border: 1px solid var(--color-border);
+    background-color: var(--color-card);
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+  }
+
+  .input-shell:focus-within {
+    border-color: var(--color-accent);
+    box-shadow: 0 0 0 4px var(--color-accent-ring);
+  }
+}

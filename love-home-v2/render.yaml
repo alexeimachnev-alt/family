@@ -1,0 +1,16 @@
+# Static site on Render Free/Hobby tier.
+# Note: manually created services should verify SPA rewrite /* -> /index.html in dashboard.
+staticSites:
+  - name: love-home
+    branch: main
+    buildCommand: npm ci && npm run build
+    staticPublishPath: dist
+    autoDeployTrigger: commit
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
+    headers:
+      - path: /assets/*
+        name: Cache-Control
+        value: public, max-age=31536000, immutable
